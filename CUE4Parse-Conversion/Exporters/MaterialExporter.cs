@@ -12,19 +12,34 @@ public sealed class MaterialExporter(UMaterialInterface material) : ExporterBase
     private ExportSessionCache? _parameterCache;
     internal override IEnumerable<UObject> GetDependencies(CancellationToken ct)
     {
-        foreach (var texture in LoadTextures(ReadParameters(), ct))
+        var parameters = ReadParameters();
+        foreach (var texture in LoadTextures(parameters, ct, Session.Options.AdditionalPbrTextures))
             yield return texture;
 
         if (Session.ResolveMaterial(material).OpacityTexture is { } opacity)
             yield return opacity;
     }
 
-    private static IEnumerable<UTexture> LoadTextures(CMaterialParams2 parameters, CancellationToken ct)
+    private IEnumerable<UTexture> LoadTextures(CMaterialParams2 parameters, CancellationToken ct, IReadOnlySet<string>? extras = null)
     {
+        HashSet<string>? paths = null;
+        if (extras != null)
+        {
+            // Filter before queuing PNG work, retaining the original dependency order and aliases.
+            var pbr = Session.ResolveMaterial(material);
+            var inputs = new[] { pbr.BaseColorTexture, pbr.NormalTexture, pbr.OrmTexture,
+                pbr.OcclusionTexture, pbr.EmissiveTexture, pbr.OpacityTexture };
+            paths = inputs.OfType<UTexture>().Select(t => t.GetPathName()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        var extraRefs = extras == null ? null : parameters.Textures
+            .Where(pair => extras.Contains(pair.Key)).Select(pair => pair.Value).ToHashSet();
         foreach (var ptr in parameters.Textures.Values.Distinct())
         {
             ct.ThrowIfCancellationRequested();
-            if (ptr.TryLoad<UTexture>(out var texture)) yield return texture;
+            if (!ptr.TryLoad<UTexture>(out var texture)) continue;
+            if (paths == null || extraRefs!.Contains(ptr) || paths.Contains(texture.GetPathName()))
+                yield return texture;
         }
     }
 

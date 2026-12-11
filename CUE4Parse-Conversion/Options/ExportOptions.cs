@@ -23,6 +23,9 @@ public class ExportOptions(
     bool includeDisabledMeshSections = false,
     EAnimatedTextureFormat animatedTextureFormat = EAnimatedTextureFormat.Auto)
 {
+    // Null exports all material textures. Otherwise export just PBR inputs and these extra parameters.
+    public IReadOnlySet<string>? AdditionalPbrTextures { get; init; }
+
     public readonly EMeshFormat MeshFormat = meshFormat;
     public readonly ENaniteMeshFormat NaniteMeshFormat = naniteMeshFormat;
     public readonly EMeshQuality MeshQuality = meshQuality;

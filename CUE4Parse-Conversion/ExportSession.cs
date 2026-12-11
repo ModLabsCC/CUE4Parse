@@ -56,6 +56,7 @@ public sealed class ExportSession(Action<StreamingLevelFilterArgs, CancellationT
     public SemaphoreSlim StreamingLevelFilterLock { get; } = new(1, 1);
 
     public int MaxDegreeOfParallelism { get; init; } = Environment.ProcessorCount;
+    public int? MaxTextureParallelism { get; init; }
 
     private DirectoryInfo? _baseDirectory;
     public DirectoryInfo BaseDirectory => _baseDirectory ?? throw new InvalidOperationException("Session is not currently running.");
@@ -161,6 +162,7 @@ public sealed class ExportSession(Action<StreamingLevelFilterArgs, CancellationT
             AttachMaterials = options.MeshFormat is EMeshFormat.Gltf2 or EMeshFormat.USD && options.ExportMaterials;
 
             var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = MaxDegreeOfParallelism, CancellationToken = ct };
+            var textureOptions = new ParallelOptions { MaxDegreeOfParallelism = MaxTextureParallelism ?? MaxDegreeOfParallelism, CancellationToken = ct };
             var current = new List<ExporterBase>();
             while (true)
             {
@@ -173,7 +175,21 @@ public sealed class ExportSession(Action<StreamingLevelFilterArgs, CancellationT
                 if (AttachMaterials)
                 {
                     CollectDependencies(current, parallelOptions);
-                    await Parallel.ForEachAsync(current.OfType<TextureExporter>(), parallelOptions, Process).ConfigureAwait(false);
+                    if (MaxDegreeOfParallelism == 1 && MaxTextureParallelism > 1)
+                    {
+                        // A serial session expects dependency order even when PNGs finish out of order.
+                        var textures = current.OfType<TextureExporter>().ToArray();
+                        var batch = new ExportResult[textures.Length];
+                        await Parallel.ForAsync(0, textures.Length, textureOptions, async (i, token) =>
+                        {
+                            batch[i] = await textures[i].ExportAsync(token).ConfigureAwait(false);
+                        }).ConfigureAwait(false);
+                        for (var i = 0; i < batch.Length; i++) Record(textures[i], batch[i]);
+                    }
+                    else
+                    {
+                        await Parallel.ForEachAsync(current.OfType<TextureExporter>(), textureOptions, Process).ConfigureAwait(false);
+                    }
                     current.RemoveAll(exporter => exporter is TextureExporter);
                 }
 
@@ -203,6 +219,11 @@ public sealed class ExportSession(Action<StreamingLevelFilterArgs, CancellationT
         async ValueTask Process(ExporterBase exporter, CancellationToken token)
         {
             var result = await exporter.ExportAsync(token).ConfigureAwait(false);
+            Record(exporter, result);
+        }
+
+        void Record(ExporterBase exporter, ExportResult result)
+        {
             if (AttachMaterials && result.Success && exporter is TextureExporter texture)
             {
                 texture.CacheTexturePath();
