@@ -11,7 +11,7 @@ namespace CUE4Parse_Conversion.Materials;
 /// <summary>Parses material inheritance and resolves PBR values from known parameter aliases.</summary>
 internal sealed partial class MaterialParameters
 {
-    private static readonly string[] _baseColorTextures = [..CMaterialParams2.Diffuse[0], "Base", CMaterialParams2.FallbackDiffuse];
+    private static readonly string[] _baseColorTextures = [..CMaterialParams2.Diffuse[0], "Base", "Color_Lit_Map", CMaterialParams2.FallbackDiffuse];
     private static readonly string[] _normalTextures = [..CMaterialParams2.Normals[0], CMaterialParams2.FallbackNormals];
     private static readonly string[] _emissiveTextures = CMaterialParams2.Emissive[0];
     private static readonly string[] _occlusionTextures = ["AO", "AmbientOcclusion", "AmbientOcclusionTexture", "Occlusion", "OcclusionTexture"];
