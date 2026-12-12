@@ -50,8 +50,7 @@ internal static class MaterialTextureConverter
             }
         }
 
-        using var encoded = pixels.Encode(TextureEncoder.GetPngOptions(options));
-        return encoded.ToArray();
+        return TextureEncoder.EncodePng(pixels, options);
     }
 
     private static SKBitmap? ReadTexture(UTexture texture, ExportOptions options, string? path)

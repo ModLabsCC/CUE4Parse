@@ -27,10 +27,13 @@ public static class TextureEncoder
             case ETextureFormat.Png:
             {
                 ext = "png";
+                if (options.UseFastPng && bitmap.PixelFormat == EPixelFormat.PF_R8G8B8A8 &&
+                    CUE4Parse.Compression.ZlibHelper.Instance is { } zlib)
+                    return FastPng.Encode(bitmap.Data, bitmap.Width, bitmap.Height, checked(bitmap.Width * 4), zlib);
+
                 using var bmp = bitmap.ToSkBitmap();
                 using var pixels = bmp.PeekPixels();
-                using var data = pixels.Encode(GetPngOptions(options));
-                return data.ToArray();
+                return EncodePng(pixels, options);
             }
             case ETextureFormat.Jpeg:
             {
@@ -54,6 +57,16 @@ public static class TextureEncoder
             default:
                 throw new NotImplementedException("Unsupported texture format: " + options.TextureFormat);
         }
+    }
+
+    internal static byte[] EncodePng(SKPixmap pixels, ExportOptions options)
+    {
+        if (options.UseFastPng && CUE4Parse.Compression.ZlibHelper.Instance is { } zlib &&
+            pixels.ColorType == SKColorType.Rgba8888 && pixels.AlphaType == SKAlphaType.Unpremul)
+            return FastPng.Encode(pixels.GetPixelSpan(), pixels.Width, pixels.Height, pixels.RowBytes, zlib);
+
+        using var encoded = pixels.Encode(GetPngOptions(options));
+        return encoded.ToArray();
     }
 
     // This way it makes it slightly faster and smaller for low compression levels

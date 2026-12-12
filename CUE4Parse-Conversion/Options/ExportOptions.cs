@@ -26,6 +26,9 @@ public class ExportOptions(
     // Null exports all material textures. Otherwise export just PBR inputs and these extra parameters.
     public IReadOnlySet<string>? AdditionalPbrTextures { get; init; }
 
+    /// <summary>Use zlib-ng level 2 for unpremultiplied RGBA8 when available, otherwise use Skia.</summary>
+    public bool UseFastPng { get; init; }
+
     public readonly EMeshFormat MeshFormat = meshFormat;
     public readonly ENaniteMeshFormat NaniteMeshFormat = naniteMeshFormat;
     public readonly EMeshQuality MeshQuality = meshQuality;
